@@ -8,7 +8,7 @@ A single-page Next.js site for Nico Dann Drum Lessons.
 - **React 19**
 - **Tailwind CSS 4** (CSS-first config via `@theme`)
 - **TypeScript**
-- **Google APIs** (googleapis)
+- **Nodemailer** (Gmail SMTP)
 
 ## Deployment
 

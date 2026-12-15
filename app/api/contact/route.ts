@@ -1,23 +1,20 @@
 import { NextRequest, NextResponse } from "next/server";
-import { google } from "googleapis";
+import nodemailer from "nodemailer";
 
 /*
- * Contact form API route — sends an email via Gmail API.
+ * Contact form API route — sends an email via Gmail SMTP using an app password.
  *
  * Required env variables:
- *   GMAIL_CLIENT_ID
- *   GMAIL_CLIENT_SECRET
- *   GMAIL_REFRESH_TOKEN
- *   GMAIL_USER  (your gmail address, e.g. you@gmail.com)
+ *   GMAIL_USER          your Gmail address, e.g. you@gmail.com
+ *   GMAIL_APP_PASSWORD  a 16-character app password
  *
- * To get a refresh token:
- *   1. Create an OAuth2 app in Google Cloud Console
- *   2. Enable the Gmail API
- *   3. Create OAuth2 credentials (type: Web Application)
- *   4. Use the OAuth2 Playground (https://developers.google.com/oauthplayground)
- *      to authorize with scope https://www.googleapis.com/auth/gmail.send
- *      and exchange the auth code for a refresh token.
+ * To create an app password:
+ *   1. Turn on 2-Step Verification for the Google account.
+ *   2. Go to https://myaccount.google.com/apppasswords
+ *   3. Create a password (any name, e.g. "Website contact form") and copy it.
  */
+
+export const runtime = "nodejs";
 
 export async function POST(req: NextRequest) {
   try {
@@ -30,45 +27,29 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const oauth2Client = new google.auth.OAuth2(
-      process.env.GMAIL_CLIENT_ID,
-      process.env.GMAIL_CLIENT_SECRET,
-    );
-
-    oauth2Client.setCredentials({
-      refresh_token: process.env.GMAIL_REFRESH_TOKEN,
-    });
-
-    const gmail = google.gmail({ version: "v1", auth: oauth2Client });
-
-    const to = process.env.GMAIL_USER;
-    if (!to) {
-      throw new Error("GMAIL_USER environment variable is not set.");
+    const user = process.env.GMAIL_USER;
+    const pass = process.env.GMAIL_APP_PASSWORD;
+    if (!user || !pass) {
+      throw new Error("GMAIL_USER or GMAIL_APP_PASSWORD is not set.");
     }
 
-    const rawMessage = [
-      `From: ${to}`,
-      `To: ${to}`,
-      `Reply-To: ${email}`,
-      `Subject: New lesson inquiry from ${name}`,
-      `Content-Type: text/plain; charset="UTF-8"`,
-      "",
-      `Name: ${name}`,
-      `Email: ${email}`,
-      ``,
-      `Message:`,
-      message,
-    ].join("\n");
+    const transporter = nodemailer.createTransport({
+      service: "gmail",
+      auth: { user, pass },
+    });
 
-    const encodedMessage = Buffer.from(rawMessage)
-      .toString("base64")
-      .replace(/\+/g, "-")
-      .replace(/\//g, "_")
-      .replace(/=+$/, "");
-
-    await gmail.users.messages.send({
-      userId: "me",
-      requestBody: { raw: encodedMessage },
+    await transporter.sendMail({
+      from: user,
+      to: user,
+      replyTo: { name: String(name), address: String(email) },
+      subject: `New lesson inquiry from ${name}`,
+      text: [
+        `Name: ${name}`,
+        `Email: ${email}`,
+        "",
+        "Message:",
+        message,
+      ].join("\n"),
     });
 
     return NextResponse.json({ success: true });
